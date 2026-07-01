@@ -2,7 +2,7 @@
 type: task
 id: DEV-2026-07-example
 title: "为大规模物料读取加入分批 FAE 支持"
-status: open
+status: in-progress
 opened: 2026-07-01
 closed: null
 kind: performance
