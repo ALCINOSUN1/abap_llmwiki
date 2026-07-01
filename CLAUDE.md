@@ -91,4 +91,72 @@ Wiki 本身是**给 AI 的操作手册**，不是给人浏览的百科。所有�
 
 ---
 
-_接下来 Section 6 (Anti-Hallucination) / 7 (Wiki Schema) / 8 (Tool Catalog) / 9 (Orchestration) 由后续任务追加。_
+## 6. Anti-Hallucination Rules
+
+### 6.0 基线（沿用 content-incident-repo 并加强）
+
+任何写入 wiki 的**硬事实**必须能在 `raw/` 提取文本或 `identifiers.json` 中**逐字找到**。硬事实包括：
+- 表名、字段名、字段类型
+- FM / BAPI / method 名与完整签名
+- Class / interface / BAdI 名
+- CDS view 名
+- 事务码
+- SAP Note 号
+
+### 6.1 混合模式的分界线
+
+**不允许推理**（必须逐字来源）：
+- `api` 页所有签名字段（importing/exporting/changing/tables/raises/fields）
+- `rules` 的正反例代码
+- `pitfalls` 的 `signals` 字段（dump 消息/ST22 关键字）
+- SAP Note 号 / 事务码 / 表字段名与类型
+
+**允许推理**：
+- `patterns` 的 Solution 组合方式
+- `pitfalls` 的"如何预防"建议
+- `language` 的"何时用"经验判断
+- `syntheses` 的跨源结论
+
+涉及推理的部分若无源支撑 → `confidence` 降为 `medium` 或 `low`。
+
+### 6.2 加强 1：`api/` 签名字段硬约束
+
+- 每个 `importing/exporting/changing/tables/raises/fields` 里的 `name` `type` 必须能在 `identifiers.json` 中找到。
+- 缺失任何一个字段 → **该 `api/` 页禁止创建**。改为在 `sources/` 摘要里标注 "signature incomplete, needs manual completion"。
+
+### 6.3 加强 2：`assemble_context` 严禁二次综合
+
+- `assemble_context` 只做**筛选**与**拼接**，不改写、不合并、不润色。
+- 若筛出的 rules 之间有矛盾 → 全部返回并在 pack 里标 `conflicts: [...]`，让消费端裁决。
+
+### 6.4 加强 3：`release_min` 缺失即缺陷
+
+- 任何 `snippets/` `api/` `language/` `patterns/` 页缺 `release_min` 字段 → `lint` 报错，页面不合法。
+- 由 `skill/validators/validate_release.py` 强制。
+
+### 6.5 加强 4：客户前缀标识符禁入通用层
+
+- `wiki/**` 里**禁止**出现具名 `Z*` / `Y*` 标识符作为**硬事实**。
+- 客户前缀出现的地方必须：
+  - **空槽**：`{{ext:z_prefix}}MATERIAL_READ`，或
+  - **显式示例标注**：同一行包含 `示例，实际以客户为准` 或 `example, actual per customer`
+- 由 `skill/validators/validate_ztokens.py` 强制扫描。
+
+### 6.6 加强 5：空槽契约完整性
+
+- 任何 snippet / pattern 出现 `{{ext:xxx}}` 模板变量 → 必须在 frontmatter `extension_points` 里声明该 `key`。
+- 反之亦然：声明了 `extension_points` 里的 key 就必须在 body 里使用，否则报"声明但未使用"。
+- `assemble_context` 若消费端未提供 `required_by_consumer: true` 的空槽 → **返回错误 pack，不做静默填充**。
+- 由 `skill/validators/validate_extensions.py` 强制。
+
+### 6.7 Self-Challenge Review（在输出前必须做）
+
+每次 `synthesize_answer` 或 `assemble_context` 之前：
+
+1. 每条引用的 wiki 页 → 重读其 frontmatter 与相关正文段落。问："这页**真的**在讨论用户问的实体/ID 吗？还是**看起来相似但其实不同**（比如页讨论 `MARA` 但用户问 `MARC`）？"
+2. 剔除不相关引用及其推导。
+3. 若剔完没剩下证据 → 答"wiki 中没有关于 `{实体}` 的信息"，**不要**用类比/训练数据补充。
+
+### 6.8 承认边界优于虚构
+
+"不知道" / "未记录" 永远优于 "看起来合理但可能错" 的答案。
