@@ -30,3 +30,9 @@ Append-only. 每次 ingest / query synthesis / lint / task promote 追加一条�
 - wiki/patterns: 1 页 (read-material-with-audit)
 - wiki/pitfalls: 1 页 (PIT-SELECT-FAE-EMPTY-001)
 - run_all validators: 全绿
+
+## [2026-07-01] task promote | DEV-2026-07-example → R-SELECT-FAE-BATCH-001
+
+- Task DEV-2026-07-example completed
+- Promoted 1 rule: R-SELECT-FAE-BATCH-001 (SHOULD, confidence: medium)
+- 硬校验通过：frontmatter / extensions / ztokens / crossrefs

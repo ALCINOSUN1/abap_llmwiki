@@ -28,3 +28,8 @@ verified_identifiers: ["MARA", "FOR ALL ENTRIES", "rsdb/max_blocking_factor"]
 
 - 分批 snippet：本 task 决定先只产出 rule，snippet 留待有实际客户场景时再建
 - 阈值可覆盖 mechanic：通过 rule 正文中的 `consumer_constraints_expected` 记录
+
+## Promote Record（追加）
+
+- 2026-07-01: `wiki/rules/R-SELECT-FAE-BATCH-001.md` created via manual promote
+- validators: frontmatter / extensions / ztokens / crossrefs 全绿
