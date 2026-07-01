@@ -1,0 +1,23 @@
+# Extraction outputs (transient, never commit)
+/tmp/
+tmp/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+
+# Local secrets (never commit any customer-specific config)
+tenant_ctx.local.json
+*.tenant.local.*
