@@ -25,6 +25,7 @@ def _collect_targets(wiki_root: Path) -> Set[str]:
         # Try to read slug from frontmatter
         try:
             text = md.read_text(encoding="utf-8")
+            text = text.replace("\r\n", "\n")
             if text.startswith("---"):
                 parts = text.split("\n---\n", 1)
                 if len(parts) == 2:

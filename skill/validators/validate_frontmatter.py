@@ -57,7 +57,10 @@ def validate_frontmatter(path: Path) -> List[str]:
             )
 
     # Enum checks
-    _check_enum(fm, "severity", ENUM_VALUES["severity"], errors)
+    if page_type == "pitfall":
+        _check_enum(fm, "severity", ENUM_VALUES["pitfall_severity"], errors)
+    else:
+        _check_enum(fm, "severity", ENUM_VALUES["severity"], errors)
     _check_enum(fm, "style", ENUM_VALUES["style"], errors)
     _check_enum(fm, "confidence", ENUM_VALUES["confidence"], errors)
     _check_enum(fm, "filed_from", ENUM_VALUES["filed_from"], errors)

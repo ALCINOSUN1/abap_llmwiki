@@ -89,3 +89,39 @@ Body.
     errors = validate_crossrefs(wiki)
     unresolved = [e for e in errors if "unresolved" in e]
     assert unresolved == []
+
+
+def test_validate_crossrefs_handles_crlf_frontmatter(tmp_path: Path):
+    """A wiki page saved with CRLF line endings should still expose its slug."""
+    wiki = tmp_path / "wiki"
+    src = wiki / "sources" / "src.md"
+    src.parent.mkdir(parents=True, exist_ok=True)
+    # Write with CRLF line endings deliberately
+    content = (
+        "---\r\n"
+        "type: source\r\n"
+        "title: \"S\"\r\n"
+        "slug: my-custom-slug\r\n"
+        "source_file: raw/x\r\n"
+        "source_hash: sha256:0\r\n"
+        "lang: en\r\n"
+        "date_ingested: \"2026-07-01\"\r\n"
+        "key_claims: []\r\n"
+        "extracted_identifiers_count: 0\r\n"
+        "pages_derived: \"\"\r\n"
+        "confidence: high\r\n"
+        "---\r\n"
+        "Body.\r\n"
+    )
+    src.write_bytes(content.encode("utf-8"))
+
+    ref = wiki / "rules" / "R-X.md"
+    ref.parent.mkdir(parents=True, exist_ok=True)
+    ref.write_text(
+        "---\ntype: rule\nsources: \"[[my-custom-slug]]\"\n---\nBody.\n",
+        encoding="utf-8",
+    )
+
+    errors = validate_crossrefs(wiki)
+    unresolved = [e for e in errors if "unresolved" in e]
+    assert unresolved == []

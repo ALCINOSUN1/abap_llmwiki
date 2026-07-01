@@ -124,3 +124,63 @@ Body.
 """)
     errors = validate_frontmatter(p)
     assert any("kind" in e.lower() and "banana" in e for e in errors)
+
+
+def test_valid_pitfall_passes(tmp_path: Path):
+    p = _write(tmp_path, "PIT-X.md", """---
+type: pitfall
+id: PIT-X-001
+title: "Test pitfall"
+signals: ["symptom-1"]
+severity: high
+root_cause_summary: "root cause here"
+sources: "[[source-a]]"
+extension_points: []
+consumer_constraints_expected: []
+confidence: high
+---
+
+Body.
+""")
+    errors = validate_frontmatter(p)
+    assert errors == []
+
+
+def test_pitfall_invalid_severity_fails(tmp_path: Path):
+    p = _write(tmp_path, "PIT-BAD.md", """---
+type: pitfall
+id: PIT-BAD-001
+title: "Bad pitfall severity"
+signals: []
+severity: MUST
+root_cause_summary: ""
+sources: "[[a]]"
+extension_points: []
+consumer_constraints_expected: []
+confidence: high
+---
+Body.
+""")
+    errors = validate_frontmatter(p)
+    assert any("severity" in e.lower() and "MUST" in e for e in errors)
+
+
+def test_source_unquoted_date_passes(tmp_path: Path):
+    """PyYAML parses unquoted YYYY-MM-DD as datetime.date; schema must accept both."""
+    p = _write(tmp_path, "src.md", """---
+type: source
+title: "S"
+slug: src
+source_file: raw/x
+source_hash: sha256:0
+lang: en
+date_ingested: 2026-07-01
+key_claims: []
+extracted_identifiers_count: 0
+pages_derived: ""
+confidence: high
+---
+Body.
+""")
+    errors = validate_frontmatter(p)
+    assert errors == []

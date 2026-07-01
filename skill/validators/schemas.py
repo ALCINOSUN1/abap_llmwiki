@@ -4,6 +4,7 @@ Each entry lists (field_name, expected_python_type_or_tuple).
 list means "list of anything"; dict means "mapping".
 None means "must be present, can be any/null value".
 """
+import datetime
 from typing import Any, Dict, List, Tuple
 
 FieldSpec = Tuple[str, Any]  # (name, type)
@@ -96,7 +97,7 @@ SOURCE_REQUIRED: List[FieldSpec] = [
     ("source_file", str),
     ("source_hash", str),
     ("lang", str),
-    ("date_ingested", str),
+    ("date_ingested", (str, datetime.date)),
     ("key_claims", list),
     ("extracted_identifiers_count", int),
     ("pages_derived", str),
@@ -109,7 +110,7 @@ SYNTHESIS_REQUIRED: List[FieldSpec] = [
     ("question", str),
     ("sources", str),
     ("filed_from", str),
-    ("date", str),
+    ("date", (str, datetime.date)),
     ("extension_points", list),
     ("consumer_constraints_expected", list),
 ]
