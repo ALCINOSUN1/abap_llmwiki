@@ -15,6 +15,7 @@ extension_points: []
 consumer_constraints_expected:
   - "阈值默认 1000 行，客户可通过 tenant_ctx.constraints 覆盖"
 confidence: medium
+origin_task: DEV-2026-07-example
 ---
 
 ## Rule

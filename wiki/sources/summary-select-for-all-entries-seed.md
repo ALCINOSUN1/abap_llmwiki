@@ -14,7 +14,7 @@ key_claims:
   - "BAPI 修改数据必须紧跟 BAPI_TRANSACTION_COMMIT"
   - "7.40+ 起字符串模板 `|{ }|` 优于 CONCATENATE"
 extracted_identifiers_count: 6
-pages_derived: "[[R-SELECT-FAE-001]], [[R-BAPI-COMMIT-001]], [[R-STRING-CONCAT-MODERN-001]], [[MARA]], [[BAPI_MATERIAL_SAVEDATA]], [[select-for-all-entries]]"
+pages_derived: "[[R-SELECT-FAE-001]], [[R-SELECT-FAE-BATCH-001]], [[R-BAPI-COMMIT-001]], [[R-STRING-CONCAT-MODERN-001]], [[MARA]], [[BAPI_MATERIAL_SAVEDATA]], [[select-for-all-entries]], [[PIT-SELECT-FAE-EMPTY-001]]"
 confidence: high
 ---
 

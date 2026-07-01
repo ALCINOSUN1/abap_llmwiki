@@ -13,6 +13,7 @@ from validators.validate_extensions import validate_extensions
 from validators.validate_ztokens import validate_ztokens
 from validators.validate_release import validate_release
 from validators.validate_crossrefs import validate_crossrefs
+from validators.validate_origin_task import validate_origin_task
 
 # Files at the wiki root that are indexes / append-only logs / narrative summaries.
 # They intentionally have no frontmatter and must not be treated as typed pages.
@@ -40,6 +41,11 @@ def run_all_validations(wiki_root: Path) -> Dict[str, List[str]]:
     crossref_errors = validate_crossrefs(wiki_root)
     if crossref_errors:
         result["__crossrefs__"] = crossref_errors
+
+    # Origin-task backrefs live cross-tree (tasks/ ↔ wiki/); repo root = wiki_root.parent
+    origin_errors = validate_origin_task(wiki_root.parent)
+    if origin_errors:
+        result["__origin_task__"] = origin_errors
 
     return result
 

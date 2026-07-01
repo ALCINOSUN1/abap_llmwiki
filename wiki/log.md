@@ -53,3 +53,13 @@ Append-only. 每次 ingest / query synthesis / lint / task promote 追加一条�
 **下一步（本 plan 不涵盖）：**
 - 收集更多 raw 素材，扩展 rules / api 覆盖
 - 若接入客户系统，激活 tenant_ctx 消费路径
+
+## [2026-07-01] fix | v0.1.0 post-release follow-ups
+
+- `wiki/sources/summary-select-for-all-entries-seed.md`: `pages_derived` 补齐
+  `[[R-SELECT-FAE-BATCH-001]]` 与 `[[PIT-SELECT-FAE-EMPTY-001]]`
+- `wiki/rules/R-SELECT-FAE-BATCH-001.md`: 补 `origin_task: DEV-2026-07-example`
+- 新增 `skill/validators/validate_origin_task.py` + 10 个 pytest：
+  扫 `tasks/*/outcome.md` 的 `wiki_updates`，交叉校验目标页 `origin_task` 与 task id 一致
+- 挂入 `run_all` 作为 `__origin_task__` 综合报告项
+- 48 tests green，`run_all ../wiki/` 全绿
