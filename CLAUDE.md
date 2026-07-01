@@ -160,3 +160,224 @@ Wiki 本身是**给 AI 的操作手册**，不是给人浏览的百科。所有�
 ### 6.8 承认边界优于虚构
 
 "不知道" / "未记录" 永远优于 "看起来合理但可能错" 的答案。
+
+---
+
+## 7. Wiki Schema
+
+**通用规则：**
+- YAML frontmatter 里 `[[link]]` 值必须**用双引号包起来**（`[[` 不是合法裸 YAML）。
+- 正文中文为主，frontmatter 与硬事实用英文。
+- 每页 ≥ 2 条 `[[cross-ref]]`（在 sources / related_* / depends_on 等字段中体现）。
+- 每页**显式声明** `extension_points` 和 `consumer_constraints_expected`（可为空列表 `[]`）。
+- 所有 schema 由 `skill/validators/schemas.py` 定义为可执行契约；违反则 lint 报错。
+
+### 7.1 `rules/` — MUST/SHOULD 规则
+
+**Frontmatter：**
+```yaml
+---
+type: rule
+id: R-{DOMAIN}-{NNN}
+severity: MUST | SHOULD | MUST_NOT
+title: "英文命令式标题"
+applies_to: [tag, tag]
+release_min: 7.02
+release_max: null
+style: any | modern | classic
+sources: "[[source-page]]"
+related_api: "[[api-page]]"
+related_pitfall: "[[pitfall-page]]"
+detection: "grep pattern or one-line check"
+extension_points: []
+consumer_constraints_expected: []
+confidence: high | medium | low
+---
+```
+
+**正文段落顺序（强制）：** `## Rule` → `## Bad` → `## Good` → `## Why` → `## Detection`
+
+### 7.2 `snippets/` — 可粘贴骨架
+
+**Frontmatter：**
+```yaml
+---
+type: snippet
+id: SNIP-{DOMAIN}-{NNN}
+title: "英文简述功能"
+release_min: 7.40
+style: modern | classic
+depends_on: "[[api-page1]], [[api-page2]]"
+enforces_rules: "[[R-XXX-001]], [[R-YYY-002]]"
+inputs:
+  - {name: it_input, type: STANDARD_TABLE, source: "user | context"}
+outputs:
+  - {name: rt_result, type: STANDARD_TABLE}
+extension_points:
+  - key: logging_class
+    kind: class
+    default: null
+    required_by_consumer: true
+    description: "日志类，必须实现 write_audit 方法"
+consumer_constraints_expected: []
+confidence: high | medium | low
+---
+```
+
+**正文：** 一段中文说明 + 完整 ABAP 代码块（含空槽 `{{ext:xxx}}`）+ 可选 `## Variants`。
+
+### 7.3 `api/` — 精确签名
+
+**Frontmatter：**
+```yaml
+---
+type: api
+kind: function_module | bapi | class | method | badi | cds_view | table | structure
+name: BAPI_MATERIAL_SAVEDATA
+release_min: 4.6
+importing:
+  - {name: HEADDATA, type: BAPIMATHEAD, optional: false, default: null}
+exporting: []
+changing: []
+tables:
+  - {name: RETURN, type: BAPIRET2}
+returning: null
+raises: []
+transactional: true
+requires_commit: "[[BAPI_TRANSACTION_COMMIT]]"
+package: null
+fields:                              # 仅 table/structure/cds_view
+  - {name: MATNR, type: MATNR, key: true, description: "物料号"}
+common_mistakes:
+  - "调用后忘记 BAPI_TRANSACTION_COMMIT"
+  - "忽略 RETURN 表中的 E/A 消息"
+related_rules: "[[R-BAPI-COMMIT-001]]"
+related_snippets: "[[SNIP-BAPI-COMMIT-001]]"
+sources: "[[source-page]]"
+extension_points: []
+consumer_constraints_expected: []
+confidence: high | medium | low
+---
+```
+
+**正文：** 一段中文"用途" + 可选"典型调用"引 `[[snippet]]`。**不重复 frontmatter 内容。**
+
+### 7.4 `language/` — ABAP 语言构造
+
+**Frontmatter：**
+```yaml
+---
+type: language
+title: "SELECT ... FOR ALL ENTRIES"
+aliases: [FOR ALL ENTRIES, FAE, 分批 IN]
+category: open-sql | control-flow | oo | string-processing | other
+release_min: 4.6
+release_modern_variant: null              # 或 "7.40+ inline"
+related_rules: "[[R-SELECT-FAE-001]]"
+related_pitfalls: "[[PIT-SELECT-FAE-EMPTY-001]]"
+sources: "[[source-page]]"
+extension_points: []
+consumer_constraints_expected: []
+confidence: high | medium | low
+---
+```
+
+**正文：** `## 语法` → `## 语义` → `## 何时用` → `## 陷阱概述`
+
+### 7.5 `patterns/` — 高阶多步组合
+
+**Frontmatter：**
+```yaml
+---
+type: pattern
+title: "英文名 - 中文别名"
+problem: "一行中文问题描述"
+applies_to: [tag]
+release_min: 7.40
+uses_api: "[[api-page1]], [[api-page2]]"
+enforces_rules: "[[R-XXX-001]]"
+alternatives: "[[other-pattern]]"
+origin_task: null                    # 或 "DEV-2026-07-slug"
+sources: "[[source-page]]"
+extension_points: []
+consumer_constraints_expected: []
+confidence: high | medium | low
+---
+```
+
+**正文：** `## Problem` → `## Solution`（含代码骨架） → `## Consequences` → `## Alternatives`
+
+### 7.6 `pitfalls/` — 具名反模式
+
+**Frontmatter：**
+```yaml
+---
+type: pitfall
+id: PIT-{DOMAIN}-{NNN}
+title: "现象英文名 - 中文别名"
+signals:
+  - "dump 消息片段"
+  - "ST22 关键字"
+  - "症状关键词"
+severity: high | medium | low
+root_cause_summary: "一行英文"
+fix_via_rule: "[[R-XXX-001]]"
+fix_via_snippet: "[[SNIP-XXX-001]]"
+sources: "[[source-page]]"
+origin_task: null
+extension_points: []
+consumer_constraints_expected: []
+confidence: high | medium | low
+---
+```
+
+**正文：** `## 现象` → `## 根因` → `## 修法` → `## 如何预防`
+
+### 7.7 `sources/` — 源摘要
+
+**Frontmatter：**
+```yaml
+---
+type: source
+title: "源文档标题（原文语言）"
+slug: summary-{slug}
+source_file: raw/sap_docs/xxx.pdf
+source_hash: sha256:abcd1234
+lang: en | zh | mixed
+date_published: 2020-05-01
+date_ingested: 2026-07-01
+key_claims:
+  - "中文一行一条"
+extracted_identifiers_count: 42
+pages_derived: "[[R-XXX-001]], [[MARA]]"
+confidence: high | medium | low
+---
+```
+
+**正文：** 一段中文摘要 + `## 引用原文`（保留原文语言的关键段落）。
+
+### 7.8 `syntheses/` — 跨源综合
+
+**Frontmatter：**
+```yaml
+---
+type: synthesis
+title: "英文标题 - 中文别名"
+question: "一行原始问题"
+sources: "[[source1]], [[source2]]"
+filed_from: query | task
+date: 2026-07-01
+supersedes: null                     # 或 "[[older-synthesis]]"
+extension_points: []
+consumer_constraints_expected: []
+---
+```
+
+**正文：** 结论中文 + 引用 `[[wiki-link]]`。
+
+### 7.9 Frontmatter 通用陷阱
+
+- `[[...]]` 值必须用双引号：`sources: "[[x]]"`，**不能**写成 `sources: [[x]]`（YAML 语法错）。
+- 列表值形如 `applies_to: [select, sql]`，条目若含冒号或空格必须引号。
+- 日期用 ISO：`2026-07-01`。
+- `release_min` 允许 int / float / str（如 `4.6` / `7.02` / `"7.40 SP08"`）。
