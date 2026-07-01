@@ -18,3 +18,15 @@ Append-only. 每次 ingest / query synthesis / lint / task promote 追加一条�
 - validators 层对空 wiki dry-run：0 errors
 - pytest：所有单元测试通过
 - 准备进入 Part 5（seed content）
+
+## [2026-07-01] ingest | seed content 注入完成
+
+- raw/sap_docs/select-for-all-entries-seed.md（1 file）
+- wiki/sources: 1 页 (summary-select-for-all-entries-seed)
+- wiki/rules: 3 页 (R-SELECT-FAE-001, R-BAPI-COMMIT-001, R-STRING-CONCAT-MODERN-001)
+- wiki/snippets: 2 页 (SNIP-BAPI-COMMIT-001, SNIP-STRING-TEMPLATE-001)
+- wiki/api: 2 页 (MARA, BAPI_MATERIAL_SAVEDATA)
+- wiki/language: 1 页 (select-for-all-entries)
+- wiki/patterns: 1 页 (read-material-with-audit)
+- wiki/pitfalls: 1 页 (PIT-SELECT-FAE-EMPTY-001)
+- run_all validators: 全绿
