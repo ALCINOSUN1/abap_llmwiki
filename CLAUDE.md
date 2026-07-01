@@ -618,3 +618,84 @@ consumer_constraints_expected: []
   1. Grep `wiki/sources/*.md` 提取所有 `source_file:` 值
   2. 列 `raw/` 下所有文件
   3. 匹配 → 打标
+
+---
+
+## 9. Orchestration
+
+### 9.1 `ingest [source_file]`
+
+```
+extract_source(file)
+→ check_prior_ingest(hash)                    # 已 ingest 则中止或走 update 分支
+→ read_wiki_state("ingest")
+→ analyze_source(content, identifiers, state)
+→ write_pages(analysis)                       # 内含硬校验，失败即回滚
+→ update_index / update_overview / append_log
+```
+
+**特性：** 端到端，无停顿；write_pages 失败 → 全部回滚 + 报告。
+
+### 9.2 `query [question]`（人用）
+
+```
+search_wiki(question)
+→ verify_identifiers(question)
+→ Read relevant pages
+→ synthesize_answer(pages, question, identifiers)
+→ Self-Challenge Review (6.7)
+→ (可选) write_pages —— file as synthesis
+→ append_log(entry)
+```
+
+### 9.3 `assemble [coding_context_json]`（AI coding agent 用）
+
+```
+parse_coding_context(json)
+→ read_wiki_state("assemble")
+→ 索引筛选 rules / api / snippets / pitfalls
+→ assemble_context(parsed)                    # 不综合、只筛拼、渲染空槽
+→ emit_context_pack(assembled, format)
+```
+
+**不写 log**（调用频次太高）。
+
+### 9.4 `task {sub-command}`
+
+- `task open <slug> <task-md-file>` → `open_task`
+- `task attach <task-id> <file> <kind>` → `attach_evidence`
+- `task close <task-id> <outcome-md-file>` → `close_task` (强校验 wiki_updates)
+- `task promote <task-id> <target-path> <type>` → `promote_from_task` (走 write_pages 硬校验)
+
+### 9.5 `lint`
+
+```
+read_wiki_state("lint")
+→ lint_scan()                                 # 调 validators/run_all + 更多启发式
+→ (可选) write_pages —— 自动修可修的
+→ append_log(entry)
+```
+
+### 9.6 `list ingest status`
+
+单步：`list_ingest_status()`。
+
+---
+
+## 10. 快速索引
+
+| 你想做 | 用哪条 orchestration | 关键工具 |
+|---|---|---|
+| 从 PDF 沉淀知识 | `ingest` | extract_source, write_pages |
+| 中文提问查 wiki | `query` | synthesize_answer |
+| 给 AI 拉知识包 | `assemble` | assemble_context |
+| 开始一个开发任务 | `task open` | open_task |
+| 完成任务后反哺 wiki | `task promote` | promote_from_task |
+| 校验 wiki 健康度 | `lint` | validators/run_all |
+
+---
+
+**版本：** 2026-07-01 首版。修改 CLAUDE.md 必须同步修改：
+- `docs/superpowers/specs/2026-07-01-abap-wiki-design.md`（若涉及设计变更）
+- `skill/validators/schemas.py`（若涉及 schema 变更）
+- 相应 pytest 测试
