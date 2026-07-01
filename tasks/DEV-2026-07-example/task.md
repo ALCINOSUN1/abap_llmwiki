@@ -2,9 +2,9 @@
 type: task
 id: DEV-2026-07-example
 title: "为大规模物料读取加入分批 FAE 支持"
-status: in-progress
+status: completed
 opened: 2026-07-01
-closed: null
+closed: 2026-07-01
 kind: performance
 release_target: 7.52
 related_wiki: "[[R-SELECT-FAE-001]], [[MARA]], [[read-material-with-audit]]"
