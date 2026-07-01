@@ -36,3 +36,20 @@ Append-only. 每次 ingest / query synthesis / lint / task promote 追加一条�
 - Task DEV-2026-07-example completed
 - Promoted 1 rule: R-SELECT-FAE-BATCH-001 (SHOULD, confidence: medium)
 - 硬校验通过：frontmatter / extensions / ztokens / crossrefs
+
+## [2026-07-01] release | 首版 v0.1.0 闭环完成
+
+**交付清单：**
+- 目录骨架、CLAUDE.md、AGENT.md、purpose.md、README.md
+- 5 个 validator + 完整 pytest 覆盖
+- Seed 内容：1 raw + 1 source + 4 rules + 2 snippets + 2 api + 1 language + 1 pattern + 1 pitfall
+- 走通一个完整 task 生命周期：DEV-2026-07-example open → in-progress → completed → promote
+- validators 全绿，pytest 全绿，list_raw_ingest_status 正确显示 ingested
+
+**已知空缺：**
+- CDS / BADI / ALV / OO / 权限 / BW 等主题
+- 见 `overview-details.md`
+
+**下一步（本 plan 不涵盖）：**
+- 收集更多 raw 素材，扩展 rules / api 覆盖
+- 若接入客户系统，激活 tenant_ctx 消费路径
