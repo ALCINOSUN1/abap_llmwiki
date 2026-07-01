@@ -15,7 +15,7 @@ tables:
 returning: null
 raises: []
 transactional: true
-requires_commit: "[[BAPI_TRANSACTION_COMMIT]]"
+requires_commit: "BAPI_TRANSACTION_COMMIT"
 package: null
 fields: []
 common_mistakes:
@@ -37,7 +37,7 @@ confidence: high
 ## 用途
 
 事务性 BAPI，写入 `MARA` / `MAKT` 等表。必须在同一 LUW 内调用 
-`[[BAPI_TRANSACTION_COMMIT]]` 提交，否则修改回滚。
+`BAPI_TRANSACTION_COMMIT` 提交，否则修改回滚。
 
 ## 典型调用
 

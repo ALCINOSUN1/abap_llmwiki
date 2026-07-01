@@ -10,7 +10,7 @@ style: modern
 sources: "[[summary-select-for-all-entries-seed]]"
 related_api: null
 related_pitfall: null
-detection: "grep -nE '^\s*CONCATENATE\s' *.abap  # 每处判断能否改写为 |...{ }...|"
+detection: 'grep -nE ''^\s*CONCATENATE\s'' *.abap  # 每处判断能否改写为 |...{ }...|'
 extension_points: []
 consumer_constraints_expected:
   - "若 release_target < 7.40，本 rule 不适用，退回 classic CONCATENATE"

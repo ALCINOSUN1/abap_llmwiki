@@ -10,7 +10,7 @@ style: any
 sources: "[[summary-select-for-all-entries-seed]]"
 related_api: "[[BAPI_MATERIAL_SAVEDATA]]"
 related_pitfall: null
-detection: "grep -nE '^\s*CALL FUNCTION\s+.BAPI_' *.abap  # 检查每处后续是否有 BAPI_TRANSACTION_COMMIT"
+detection: 'grep -nE ''^\s*CALL FUNCTION\s+.BAPI_'' *.abap  # 检查每处后续是否有 BAPI_TRANSACTION_COMMIT'
 extension_points: []
 consumer_constraints_expected: []
 confidence: high
