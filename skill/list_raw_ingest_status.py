@@ -16,27 +16,11 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-# Reuse page_loader if available; otherwise inline minimal frontmatter parse.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from validators.page_loader import load_page
+
 _ROOT = Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(_ROOT / "skill"))
-
-try:
-    from validators.page_loader import load_page  # type: ignore
-except Exception:  # pragma: no cover — defensive fallback
-    import yaml
-
-    def load_page(path: Path):
-        text = path.read_text(encoding="utf-8")
-        if not text.startswith("---"):
-            return {}, text
-        end = text.find("\n---", 3)
-        if end < 0:
-            return {}, text
-        fm = yaml.safe_load(text[3:end]) or {}
-        body = text[end + 4 :].lstrip("\n")
-        return fm, body
-
-
 RAW_ROOT = _ROOT / "raw"
 SOURCES_ROOT = _ROOT / "wiki" / "sources"
 

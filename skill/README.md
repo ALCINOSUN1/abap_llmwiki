@@ -8,7 +8,7 @@
 skill/
 ├── README.md                    # 本文件
 ├── list_raw_ingest_status.py    # 列出 raw/ 下每个源文件的 ingest 状态
-└── validators/                  # 校验脚本（详见 validators/README 或 CLAUDE.md 第 8.E 节）
+└── validators/                  # 校验脚本（详见 CLAUDE.md 第 8.E 节）
     ├── page_loader.py
     ├── schemas.py
     ├── validate_frontmatter.py
