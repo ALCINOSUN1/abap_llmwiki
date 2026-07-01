@@ -14,6 +14,10 @@ from validators.validate_ztokens import validate_ztokens
 from validators.validate_release import validate_release
 from validators.validate_crossrefs import validate_crossrefs
 
+# Files at the wiki root that are indexes / append-only logs / narrative summaries.
+# They intentionally have no frontmatter and must not be treated as typed pages.
+_META_FILES = {"index.md", "log.md", "overview.md", "overview-details.md"}
+
 
 def run_all_validations(wiki_root: Path) -> Dict[str, List[str]]:
     result: Dict[str, List[str]] = {}
@@ -21,6 +25,8 @@ def run_all_validations(wiki_root: Path) -> Dict[str, List[str]]:
         return result
 
     for md in wiki_root.rglob("*.md"):
+        if md.parent == wiki_root and md.name in _META_FILES:
+            continue
         errors: List[str] = []
         errors.extend(validate_frontmatter(md))
         errors.extend(validate_extensions(md))

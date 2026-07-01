@@ -53,6 +53,31 @@ Body.
     assert result == {}
 
 
+def test_top_level_meta_files_skipped(tmp_path: Path):
+    """wiki/index.md, log.md, overview.md, overview-details.md have no frontmatter
+    (they are indexes / append-only logs / narrative summaries) and must be excluded
+    from typed-page validation.
+    """
+    wiki = tmp_path / "wiki"
+    _write(wiki / "index.md", "# 9wayWIKI Index\n\nsome list.\n")
+    _write(wiki / "log.md", "# Activity Log\n\n## [2026-07-01] init\n")
+    _write(wiki / "overview.md", "# Overview\n\nStats.\n")
+    _write(wiki / "overview-details.md", "# Overview Details\n\nProse.\n")
+    result = run_all_validations(wiki)
+    assert result == {}
+
+
+def test_meta_filename_in_subdir_still_validated(tmp_path: Path):
+    """Only wiki/ ROOT log.md is skipped. A file named log.md inside a subdir
+    (unlikely in practice, but a defensive test) is still treated as a content page.
+    """
+    wiki = tmp_path / "wiki"
+    _write(wiki / "rules" / "log.md", "# not really a rule\n")
+    result = run_all_validations(wiki)
+    # This file lacks frontmatter → should report an error, not be silently skipped
+    assert "rules/log.md" in result
+
+
 def test_broken_page_reports_errors(tmp_path: Path):
     wiki = tmp_path / "wiki"
     _write(wiki / "rules" / "R-BAD.md", """---
