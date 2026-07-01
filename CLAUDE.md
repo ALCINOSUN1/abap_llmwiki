@@ -381,3 +381,240 @@ consumer_constraints_expected: []
 - 列表值形如 `applies_to: [select, sql]`，条目若含冒号或空格必须引号。
 - 日期用 ISO：`2026-07-01`。
 - `release_min` 允许 int / float / str（如 `4.6` / `7.02` / `"7.40 SP08"`）。
+
+---
+
+## 8. Tool Catalog
+
+工具分四组，对应 `ingest` / `query` / `assemble` / `task` 四条 orchestration，加公共的 `lint`。
+
+### 8.A Ingest 组
+
+#### `extract_source`
+- **Input:** `file_path` (raw PDF / HTML / PPTX / DOCX / .abap / .clas / .fugr / .log / .txt)
+- **Output:** `/tmp/{slug}.md` + `/tmp/{slug}.identifiers.json`
+- **Steps:**
+  1. 按扩展名分发：
+     - `.pdf` → `python3 -c "from pypdf import PdfReader; ..."`
+     - `.pptx` / `.docx` → `markitdown`
+     - `.html` → readability-based extraction
+     - `.abap` / `.clas` / `.fugr` → 直接读 + 用正则/lexer 提取声明（`TYPES:` `DATA:` `SELECT ... FROM \w+` `CALL FUNCTION '\w+'` `@\w+.*=>` 等）
+     - `.log` / `.txt` → 直接读 + 正则提取 dump 关键字段（`Program:` `Include:` `Line:` `Runtime error:`）
+  2. 产出结构化 `identifiers.json`：
+     ```json
+     {
+       "tables": ["MARA", "MAKT"],
+       "function_modules": ["BAPI_MATERIAL_SAVEDATA"],
+       "classes": ["CL_SALV_TABLE"],
+       "transactions": ["SE80"],
+       "sap_notes": ["1234567"],
+       "keywords": ["FOR ALL ENTRIES", "@DATA"],
+       "cds_views": []
+     }
+     ```
+- **Postcondition:** 两个文件存在，`identifiers.json` 是 valid JSON。
+
+#### `check_prior_ingest`
+- **Input:** `source_hash` (SHA-256 of raw file) 或 `scope_hint` (关键词)
+- **Output:** `{ingested: bool, prior_source_page: path | null, contradictions: string[]}`
+- **Steps:**
+  1. 优先用 hash：`grep -r "source_hash: sha256:{hash}" wiki/sources/`
+  2. 找到 → 该源已 ingest；返回对应 source 页路径
+  3. 未找到 → 用 scope_hint 关键词在 `wiki/log.md` 查历史
+- **Constraint:** 不读整份 log，只做 grep。
+
+#### `read_wiki_state`
+- **Input:** `mode` = `ingest` | `lint` | `query` | `assemble`
+- **Output:** `{index, overview, details?, log?}`
+- **Steps:**
+  1. 读 `wiki/index.md`（总是）
+  2. 读 `wiki/overview.md`（总是）
+  3. `mode` = lint / query → 也读 `wiki/overview-details.md`
+  4. `mode` = lint → 也读 `wiki/log.md`
+  5. `mode` = assemble → 只读 index + overview（保持轻量）
+
+#### `analyze_source`
+- **Input:** `content` (extracted markdown) + `identifiers.json` + wiki state
+- **Output:** 结构化分析对象
+- **Steps:**
+  1. 列出关键实体（tables / FMs / classes / CDS）—— **仅**来自 identifiers.json
+  2. 列出概念（模式、语言特性、陷阱信号）
+  3. 映射到已有 wiki 页面
+  4. 识别与已有知识的矛盾/张力
+  5. 建议要创建/更新的页面（目标 3–15 页/source）
+- **Constraint:** 与 `write_pages` 原子执行，不暂停等确认。
+- **Constraint:** 只列出 identifiers.json 中出现的 ID；概念可只名不 ID。
+
+#### `write_pages`
+- **Input:** `analyze_source` 的分析对象
+- **Output:** `{created: path[], updated: path[]}`
+- **Steps:**
+  1. 创建 `wiki/sources/summary-{slug}.md`
+  2. 按需创建 rules/snippets/api/language/patterns/pitfalls 页
+  3. 更新受影响的已有页
+  4. 对每个新页运行 `run_all_validations` —— **有错则 rollback，产出错误报告**
+  5. 遇到矛盾：目标页 `confidence: low`
+- **Postcondition:** 每页 ≥ 2 交叉引用。
+- **Hard constraint:** `api/` 页的 signature 字段每个 name 必须在 identifiers.json 中；否则不创建该 `api/` 页，转而在 `sources/` 里标 "signature incomplete"。
+
+#### `update_index` / `update_overview` / `append_log`
+- 与 content-incident-repo 同：
+  - `update_index` — 在对应 section 追加条目
+  - `update_overview` — 更新覆盖统计、加新域/新模式
+  - `append_log` — 追加 `## [YYYY-MM-DD] {type} | {title}` 段
+
+### 8.B Query 组（人自然语言问答）
+
+#### `search_wiki`
+- **Input:** natural-language question
+- **Output:** `relevant_pages[]` (paths)
+- **Steps:**
+  1. 读 `wiki/index.md`
+  2. 按标题 / aliases 匹配候选
+  3. 可选 `grep` 特定术语
+- **Postcondition:** 返回 ≤ 10 条最相关路径。
+
+#### `verify_identifiers`
+- **Input:** 用户问题（含技术 ID）
+- **Output:** `{found: {id: page_path[]}, not_found: id[]}`
+- **Steps:** 从问题里提取以下模式，然后 `grep -ri "{ID}" wiki/`：
+  - 表名 `\b[A-Z][A-Z0-9_]{2,15}\b`（去除 SQL 关键字白名单）
+  - FM 名 `\b[A-Z][A-Z0-9_/]{4,}\b`
+  - Fiori app `\bF\d{4,5}\b`
+  - 事务码 `\bS[A-Z]\d{1,2}\b` 或 `\b[A-Z]{2,4}\d?\b` 上下文判断
+  - SAP Note `\b\d{6,8}\b`
+  - Rule ID `\bR-[A-Z]+-\d{3}\b`
+  - Snippet ID `\bSNIP-[A-Z]+-\d{3}\b`
+  - Pitfall ID `\bPIT-[A-Z]+-\d{3}\b`
+- **Constraint:** `not_found` 中的 ID 必须在最终答案中标为 "not documented in the wiki"，不做推理。
+
+#### `synthesize_answer`
+- **Input:** page contents + question + `verify_identifiers` result
+- **Output:** 中文答复 + `[[wiki-link]]` 引用
+- **Steps:**
+  1. 读取相关页
+  2. 综合成中文答复，**保留英文标识符原文**
+  3. 有价值的综合 → 建议 file 成 `syntheses/`
+- **Anti-hallucination（必须）：**
+  1. 每个技术 ID 必须在至少一页里逐字出现才可引用
+  2. `not_found` 的 ID → "not documented in the wiki. I cannot confirm ..."
+  3. 不推断/假设未记录 ID 的关系
+  4. 引用**只**引含该 ID 的具体页，不外推
+  5. "I don't know" 优于 plausible guess
+- **Self-challenge review（在输出前）：** 见 6.7
+
+### 8.C Assemble 组（AI coding agent 消费）
+
+#### `parse_coding_context`
+- **Input:** 结构化 JSON:
+  ```json
+  {
+    "task": "生成物料主数据报表",
+    "tenant_ctx": {
+      "release_target": 7.52,
+      "style": "modern",
+      "naming": {"z_prefix": "ZFI_*"},
+      "extensions": {"logging_class": "ZCL_LOG"},
+      "constraints": ["SELECT 必须走 CDS view"],
+      "disabled_rules": ["R-XXX-002"],
+      "custom_apis": [{"name": "ZBAPI_MAT_SAVE", "signature": {}}]
+    },
+    "identifiers_in_scope": ["MARA", "BAPI_MATERIAL_SAVEDATA"]
+  }
+  ```
+- **Output:** 解析后的 dataclass / dict，字段规范化
+- **Constraint:** `tenant_ctx` 可选，缺则等价于空（只用 standard 层）。
+
+#### `assemble_context`
+- **Input:** parsed context
+- **Output:** 固定 schema JSON:
+  ```json
+  {
+    "rules": [{"id": "R-...", "severity": "MUST", "one_line": "..."}],
+    "api_signatures": [{"name": "MARA", "kind": "table", "frontmatter": {}}],
+    "snippets": [{"id": "SNIP-...", "code": "<rendered with ext filled>", "release_min": 7.40}],
+    "pitfalls_to_avoid": [{"id": "PIT-...", "one_line_signal": "..."}],
+    "extension_points_unfilled": [{"page": "SNIP-X", "key": "logging_class", "reason": "not provided"}],
+    "conflicts": [],
+    "citations": ["wiki/rules/R-X.md", ...]
+  }
+  ```
+- **Steps:**
+  1. 从 wiki 拉候选（按 `identifiers_in_scope` grep + index）
+  2. 按 `release_target` 过滤 `release_min > target` 的
+  3. 按 `style` 过滤（classic 时剔除 modern-only）
+  4. 应用 `tenant_ctx.disabled_rules` 剔除
+  5. 渲染 snippet 中 `{{ext:xxx}}` —— 用 `tenant_ctx.extensions[xxx]` 替换
+  6. 未填充的空槽 → 加入 `extension_points_unfilled`
+  7. 合并 `tenant_ctx.custom_apis` 到 `api_signatures`（仅此次调用）
+  8. 附加 `tenant_ctx.constraints` 到 `rules`（severity: SHOULD，标 `source: tenant_ctx`）
+  9. 检测 rules 间矛盾 → 全部保留，填 `conflicts` 数组
+- **Hard constraint:** **不做二次综合**，只筛选与拼接。
+- **不写 log**（调用频次高）。
+
+#### `emit_context_pack`
+- **Input:** assembled dict + `format` = `json` | `markdown-blocks`
+- **Output:** 序列化字符串
+- **Steps:**
+  - `json` → `json.dumps(assembled, ensure_ascii=False, indent=2)`
+  - `markdown-blocks` → 每类一个 markdown 段（`## Rules` `## API` `## Snippets` `## Pitfalls` `## Unfilled Slots` `## Conflicts` `## Citations`）
+
+### 8.D Task 组
+
+#### `open_task`
+- **Input:** `slug` + `task_md` content
+- **Output:** 新建 `tasks/DEV-YYYY-MM-{slug}/` 目录
+- **Steps:**
+  1. `mkdir -p tasks/DEV-YYYY-MM-{slug}/evidence`
+  2. 写 `task.md`（含 frontmatter：status=open, opened=today）
+  3. `touch notes.md` `touch outcome.md`（空占位）
+  4. 更新 `wiki/log.md` 追加 open 记录
+
+#### `attach_evidence`
+- **Input:** `task_id` + `file_path` + `kind` ∈ `dump | code | trace | screenshot | note`
+- **Output:** void
+- **Steps:**
+  1. 复制/移动文件到 `tasks/{task_id}/evidence/`
+  2. 若是文本类 → 在 `notes.md` 追加一行 `- [YYYY-MM-DD] attached {kind}: {filename}`
+- **Constraint:** evidence 不进 wiki，只在 promote 时可能被引用。
+
+#### `close_task`
+- **Input:** `task_id` + `outcome_md` content
+- **Output:** void
+- **Steps:**
+  1. 校验 `outcome.md` 必含 `wiki_updates:` 字段（允许 `[]` 但必须显式）
+  2. 更新 `task.md` frontmatter：status=completed, closed=today
+  3. 写 `outcome.md`
+  4. append_log("task-close", ...)
+- **Hard constraint:** 没有 `wiki_updates` → 拒绝 close。
+
+#### `promote_from_task`
+- **Input:** `task_id` + `target_wiki_path` + `type` ∈ `rule | snippet | api | pattern | pitfall`
+- **Output:** 新 wiki 页 + 反向 `origin_task` 字段
+- **Steps:**
+  1. 读 `outcome.md` 找对应 `wiki_updates` entry
+  2. 从 task 内容组装候选 page frontmatter + body
+  3. **强校验：走 write_pages 的所有硬规则**（含 api 签名字段 vs identifiers）
+  4. 写入 `wiki/{type}s/...` 并在 frontmatter 加 `origin_task: {task_id}`
+  5. update_index / update_overview / append_log
+
+### 8.E Lint 组
+
+#### `lint_scan`
+- **Input:** 无
+- **Output:** `{errors[], warnings[], suggestions[]}`
+- **Steps:**
+  1. 调 `python -m validators.run_all wiki/` 汇集所有 schema/crossref/extension/ztoken/release 错误
+  2. 扫描孤立页（无入链）
+  3. 扫描 mentioned 3+ 次但无独立页的概念（建议新建）
+  4. 扫描已废弃标记的页（`deprecated: true`）与仍然引用它的页
+  5. 建议 3–5 个可 ingest 的新素材或可探索的问题
+- **Fix mode（可选）：** 有些错误可自动修（如 crossref 拼写），需 write_pages 校验通过。
+
+#### `list_ingest_status`
+- **Input:** 无
+- **Output:** raw 文件 → `ingested | new` 映射
+- **Steps:**
+  1. Grep `wiki/sources/*.md` 提取所有 `source_file:` 值
+  2. 列 `raw/` 下所有文件
+  3. 匹配 → 打标
